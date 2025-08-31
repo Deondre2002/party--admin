@@ -1,13 +1,16 @@
 // === Constants ===
 const BASE = "https://fsa-crud-2aa9294fe819.herokuapp.com/api";
-const COHORT = ""; // Make sure to change this!
-const API = BASE + COHORT;
+const COHORT = 2506;
+const API =
+  "https://fsa-crud-2aa9294fe819.herokuapp.com/api/2506-ftb-et-web-ft";
 
 // === State ===
 let parties = [];
 let selectedParty;
 let rsvps = [];
 let guests = [];
+
+// === API Functions ===
 
 /** Updates state with all parties from the API */
 async function getParties() {
@@ -57,6 +60,35 @@ async function getGuests() {
   }
 }
 
+/** Create a new party */
+async function createParty(party) {
+  try {
+    const response = await fetch(API + "/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(party),
+    });
+    if (!response.ok) throw new Error("Failed to create party");
+    await getParties();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+/** Delete a party */
+async function deleteParty(id) {
+  try {
+    const response = await fetch(API + "/events/" + id, {
+      method: "DELETE",
+    });
+    if (!response.ok) throw new Error("Failed to delete party");
+    selectedParty = null;
+    await getParties();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 // === Components ===
 
 /** Party name that shows more details about the party when clicked */
@@ -101,9 +133,16 @@ function SelectedParty() {
     </time>
     <address>${selectedParty.location}</address>
     <p>${selectedParty.description}</p>
-    <GuestList></GuestList>
+    <guest-list></guest-list>
   `;
-  $party.querySelector("GuestList").replaceWith(GuestList());
+
+  $party.querySelector("guest-list").replaceWith(GuestList());
+
+  // delete button
+  const deleteBtn = document.createElement("button");
+  deleteBtn.textContent = "Delete Party";
+  deleteBtn.addEventListener("click", () => deleteParty(selectedParty.id));
+  $party.appendChild(deleteBtn);
 
   return $party;
 }
@@ -113,11 +152,10 @@ function GuestList() {
   const $ul = document.createElement("ul");
   const guestsAtParty = guests.filter((guest) =>
     rsvps.find(
-      (rsvp) => rsvp.guestId === guest.id && rsvp.eventId === selectedParty.id
+      (rsvp) => rsvp.guestId === guest.id && rsvp.eventId === selectedParty?.id
     )
   );
 
-  // Simple components can also be created anonymously:
   const $guests = guestsAtParty.map((guest) => {
     const $guest = document.createElement("li");
     $guest.textContent = guest.name;
@@ -128,6 +166,29 @@ function GuestList() {
   return $ul;
 }
 
+/** Form to create a new party */
+function PartyForm() {
+  const $form = document.createElement("form");
+
+  $form.innerHTML = `
+    <input name="name" placeholder="party name" required /> 
+    <input name="date" type="date" required />
+    <input name="location" placeholder="party location" required />
+    <textarea name="description" placeholder="party description" required></textarea>
+    <button type="submit">Create Party</button>
+  `;
+
+  $form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const formdata = new FormData($form);
+    const newParty = Object.fromEntries(formdata.entries());
+    createParty(newParty);
+    $form.reset();
+  });
+
+  return $form;
+}
+
 // === Render ===
 function render() {
   const $app = document.querySelector("#app");
@@ -136,17 +197,20 @@ function render() {
     <main>
       <section>
         <h2>Upcoming Parties</h2>
-        <PartyList></PartyList>
+        <party-list></party-list>
+        <h2>Create a Party</h2>
+        <party-form></party-form>
       </section>
       <section id="selected">
         <h2>Party Details</h2>
-        <SelectedParty></SelectedParty>
+        <selected-party></selected-party>
       </section>
     </main>
   `;
 
-  $app.querySelector("PartyList").replaceWith(PartyList());
-  $app.querySelector("SelectedParty").replaceWith(SelectedParty());
+  $app.querySelector("party-list").replaceWith(PartyList());
+  $app.querySelector("selected-party").replaceWith(SelectedParty());
+  $app.querySelector("party-form").replaceWith(PartyForm());
 }
 
 async function init() {
@@ -157,3 +221,5 @@ async function init() {
 }
 
 init();
+
+render();
